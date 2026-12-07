@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16181d">
+<title>Which of us?</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap">
+<style>
+/* VOICE: the phone is a private answer card — calm, big tap targets, no clutter.
+   IDEA: a hand of cards you tick; the secret sticker you get back after the lock.
+   PICTURE: the tickable statements; later, one large secret symbol.
+   COLOUR and TYPE: same deep round colour as the big screen; white cards; yellow for actions. Archivo.
+   LAYOUT: one column, thumb-reachable, status pinned under the cards. */
+:root{--bg:#16181d;--soft:rgba(255,255,255,.75);--line:rgba(255,255,255,.25);--acc:#ffcc33;--accInk:#1b1400}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;min-height:100dvh;background:var(--bg);color:#fff;font:17px/1.4 Archivo,system-ui,-apple-system,"Segoe UI",sans-serif;transition:background .5s;-webkit-tap-highlight-color:transparent}
+main{max-width:520px;margin:auto;padding:calc(20px + env(safe-area-inset-top)) 18px calc(28px + env(safe-area-inset-bottom));display:grid;gap:16px}
+h1{font-size:34px;line-height:1.05;margin:0;font-weight:800;text-wrap:balance}
+h2{font-size:26px;line-height:1.1;margin:0;font-weight:800}
+p{margin:0}
+.soft{color:var(--soft)}
+.kicker{font-size:14px;font-weight:600;color:var(--soft)}
+input{font:inherit;font-size:20px;width:100%;padding:14px 16px;border-radius:14px;border:2px solid transparent;background:#fff;color:#111}
+input:focus{outline:none;border-color:var(--acc)}
+.btn{font:inherit;font-weight:800;font-size:18px;min-height:52px;border-radius:999px;border:0;background:var(--acc);color:var(--accInk);padding:0 22px;cursor:pointer}
+.btn:disabled{opacity:.5}
+.link{font:inherit;font-size:14px;background:none;border:0;color:var(--soft);text-decoration:underline;padding:8px 0;justify-self:start;cursor:pointer}
+.center .link{justify-self:center}
+.err{color:#ffd0d0;font-size:14px;min-height:1em}
+.opts{display:grid;gap:10px}
+.opt{display:grid;grid-template-columns:28px minmax(0,1fr);gap:12px;align-items:start;text-align:left;font:inherit;font-weight:600;font-size:17px;line-height:1.3;color:#111;background:#fff;border:3px solid #fff;border-radius:16px;padding:14px;cursor:pointer;transition:transform .1s}
+.opt:active{transform:scale(.98)}
+.box{width:28px;height:28px;border-radius:8px;border:2.5px solid #b9bcc4;display:grid;place-items:center;font-size:18px;font-weight:800;color:transparent}
+.opt.on{border-color:var(--acc);box-shadow:0 0 0 3px var(--acc)}
+.opt.on .box{background:var(--acc);border-color:var(--acc);color:var(--accInk)}
+.opt.none{background:transparent;color:#fff;border:2px dashed var(--line);font-style:italic}
+.opt.none .box{border-color:var(--line);border-radius:50%}
+.opt.none.on{border-style:solid;box-shadow:none;border-color:var(--acc)}
+.save{font-size:14px;color:var(--soft);text-align:center;min-height:1.4em}
+.token{display:grid;justify-items:center;gap:14px;text-align:center;padding:24px 8px}
+.token .ic{width:150px;height:150px;border-radius:50%;background:var(--c);border:6px solid #fff;display:grid;place-items:center;font-size:84px;line-height:1;box-shadow:0 18px 40px rgba(0,0,0,.35);animation:pop .5s}
+.pill{background:rgba(255,255,255,.14);border-radius:999px;padding:6px 14px;font-size:14px;font-weight:600}
+.center{text-align:center;padding:40px 0;display:grid;gap:12px;justify-items:center}
+@keyframes pop{0%{transform:scale(.3);opacity:0}70%{transform:scale(1.08)}100%{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main id="app"><div class="center"><h1>Which of us?</h1><p class="soft">Connecting…</p></div></main>
+<script>
+{
+  const app = document.getElementById('app');
+  const LET = 'ABCDEFGHIJ';
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+  };
+  let id = store.get('wou_id');
+  if (!id || !/^[a-zA-Z0-9]{8,40}$/.test(id)) {
+    id = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(36).padStart(2, '0')).join('').slice(0, 20);
+    store.set('wou_id', id);
+  }
+  let S = null, editingName = false, view = '';
+  let local = { idx: -1, picks: [] }, sending = false, queued = false, saveMsg = '';
+
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const post = (path, body) => fetch('/api/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, ...body }) });
+
+  function joinView() {
+    const name = (S && S.me && S.me.name) || store.get('wou_name') || '';
+    return `<div class="center" style="padding-bottom:8px"><h1>${esc((S && S.title) || 'Which of us?')}</h1>
+      <p class="soft">An icebreaker. Your answers are anonymous until the room guesses who you are.</p></div>
+      <form id="join" style="display:grid;gap:12px">
+        <label for="nm" class="kicker">Your first name</label>
+        <input id="nm" name="nm" maxlength="24" autocomplete="given-name" autocapitalize="words" value="${esc(name)}" required>
+        <button class="btn" type="submit">Join the game</button>
+        <p class="err" id="err"></p>
+      </form>`;
+  }
+
+  function header(r) {
+    return `<div><div class="kicker">${r.bonus ? 'Bonus round' : `Round ${r.number} of ${r.total}`}</div><h2>${esc(r.title)}</h2></div>`;
+  }
+
+  function questionView() {
+    const r = S.round, n = r.statements.length;
+    const opts = [...r.statements, r.noneLabel];
+    return `${header(r)}<p class="soft">Tick <b>every</b> statement that is true for you.</p>
+      <div class="opts">${opts.map((s, i) => `<button class="opt ${i === n ? 'none' : ''}" data-i="${i}" aria-pressed="false">
+        <span class="box">✓</span><span>${i === n ? '' : `<b>${LET[i]}.</b> `}${esc(s)}</span></button>`).join('')}</div>
+      <p class="save" id="save"></p>`;
+  }
+
+  function syncPicks() {
+    for (const b of app.querySelectorAll('.opt')) {
+      const on = local.picks.includes(Number(b.dataset.i));
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on);
+    }
+    const s = document.getElementById('save');
+    if (s) s.textContent = saveMsg || (local.picks.length ? 'Saved ✓  You can change your answers until the host locks them.' : 'Nothing ticked yet.');
+  }
+
+  function resultsView() {
+    const r = S.round, n = r.statements.length;
+    const mine = (S.picks || []).map((i) => (i === n ? 'none' : LET[i])).join(', ');
+    if (!S.token) return `${header(r)}<div class="center"><p class="pill">Answers are locked</p><p class="soft">You didn't tick anything this round. Look at the big screen and help guess!</p></div>`;
+    return `${header(r)}<div class="token"><p class="pill">Answers are locked</p>
+      <div class="ic" style="--c:${esc(S.token.color)}">${esc(S.token.icon)}</div>
+      ${S.token.revealed
+        ? '<h2>You have been revealed!</h2><p class="soft">Everyone knows now. Enjoy the fame.</p>'
+        : '<h2>This is your secret symbol</h2><p class="soft">Keep a straight face while the room guesses. Don\'t show your screen!</p>'}
+      <p class="kicker">You ticked: ${esc(mine)}</p></div>`;
+  }
+
+  function render() {
+    if (!S) return;
+    document.body.style.background = S.round && S.phase !== 'end' ? S.round.bg : '';
+    let v, html;
+    if (!S.me || editingName) { v = 'join'; html = joinView(); }
+    else if (S.phase === 'lobby') { v = 'lobby'; html = `<div class="center"><h1>You're in, ${esc(S.me.name)}!</h1><p class="soft">Keep an eye on the big screen. The game starts soon.</p><button class="link" data-edit>Change my name</button></div>`; }
+    else if (S.phase === 'question') { v = 'q' + S.round.idx; html = questionView(); }
+    else if (S.phase === 'results') { v = 'r' + S.round.idx + JSON.stringify(S.token || null); html = resultsView(); }
+    else { v = 'end'; html = `<div class="center"><h1>That's a wrap!</h1><p class="soft">Thanks for playing, ${esc(S.me.name)}.</p></div>`; }
+
+    if (S.phase === 'question' && S.me) {
+      if (local.idx !== S.round.idx) local = { idx: S.round.idx, picks: S.picks || [] };
+      else if (!sending && !queued) local.picks = S.picks || [];
+    }
+    if (v !== view || v === 'join' && !document.getElementById('join')) { app.innerHTML = html; view = v; if (v === 'join') bindJoin(); }
+    syncPicks();
+  }
+
+  function bindJoin() {
+    const f = document.getElementById('join');
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = f.nm.value.trim();
+      if (!name) return;
+      store.set('wou_name', name);
+      const btn = f.querySelector('button'); btn.disabled = true;
+      try {
+        const r = await post('join', { name });
+        if (!r.ok) { document.getElementById('err').textContent = (await r.json()).error || 'Could not join'; btn.disabled = false; return; }
+        editingName = false; view = '';
+      } catch { document.getElementById('err').textContent = 'No connection. Try again.'; btn.disabled = false; }
+    });
+  }
+
+  async function sendPicks() {
+    if (sending) { queued = true; return; }
+    sending = true;
+    do {
+      queued = false;
+      try {
+        const r = await post('answer', { picks: local.picks });
+        saveMsg = r.ok ? '' : (await r.json()).error || 'Not saved';
+        if (r.status === 403) { S.me = null; view = ''; }
+      } catch { saveMsg = 'No connection. Tap again to retry.'; }
+    } while (queued);
+    sending = false;
+    render();
+  }
+
+  app.addEventListener('click', (e) => {
+    if (e.target.closest('[data-edit]')) { editingName = true; view = ''; render(); return; }
+    const b = e.target.closest('.opt');
+    if (!b || !S || S.phase !== 'question') return;
+    const i = Number(b.dataset.i), none = S.round.statements.length;
+    let p = local.picks.slice();
+    if (i === none) p = p.includes(none) ? [] : [none];
+    else { p = p.filter((x) => x !== none); p = p.includes(i) ? p.filter((x) => x !== i) : [...p, i].sort((a, b2) => a - b2); }
+    local.picks = p; saveMsg = 'Saving…';
+    syncPicks();
+    sendPicks();
+  });
+
+  async function loop() {
+    let v = 0;
+    for (;;) {
+      try {
+        const r = await fetch(`/api/state?id=${id}&since=${v}`, { cache: 'no-store' });
+        const s = await r.json();
+        v = s.v; S = s;
+        render();
+      } catch {
+        await new Promise((res) => setTimeout(res, 1500));
+      }
+    }
+  }
+  loop();
+}
+</script>
+</body>
+</html>

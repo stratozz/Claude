@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Which of us? · Big screen</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap">
+<style>
+/* VOICE: party game on a projector — loud, warm, readable from the back row.
+   IDEA: a stack of answer cards with secret stickers; names peel off at the reveal.
+   PICTURE: the statements themselves, with emoji "stickers" sitting on each card.
+   COLOUR and TYPE: each round owns one deep field colour; white cards of text; yellow accent for actions. Archivo.
+   LAYOUT: title row, five cards filling the screen, a thin control bar at the foot. */
+:root{--bg:#16181d;--ink:#fff;--soft:rgba(255,255,255,.72);--card:rgba(255,255,255,.1);--line:rgba(255,255,255,.22);--acc:#ffcc33;--accInk:#1b1400}
+*{box-sizing:border-box;min-width:0}
+html{font-size:min(clamp(14px,1.15vw + 4px,28px),2.45vh)}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:1rem/1.35 Archivo,system-ui,-apple-system,"Segoe UI",sans-serif;transition:background .6s;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+.app{min-height:100vh;display:flex;flex-direction:column;padding:1.4rem 2rem 1rem;gap:1rem;max-width:1800px;margin:auto}
+.app.fit{height:100vh;min-height:0}
+.app.fit .opts{min-height:0;overflow-y:auto}
+h1{font-size:2.3rem;line-height:1.05;margin:0;font-weight:800;text-wrap:balance}
+.kicker{font-size:.95rem;color:var(--soft);font-weight:600}
+.btn{border:2px solid var(--line);background:transparent;border-radius:999px;padding:.45rem 1.1rem;font-weight:600;font-size:.8rem;min-height:44px}
+.btn:hover{border-color:#fff}
+.btn.primary{background:var(--acc);color:var(--accInk);border-color:var(--acc);font-size:.95rem;padding:.55rem 1.5rem}
+.btn:focus-visible,.chip:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+/* lobby */
+.lobby{flex:1;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:3rem;align-items:center}
+.lobby h1{font-size:4rem}
+.how{list-style:none;padding:0;margin:1.4rem 0;display:grid;gap:.7rem;font-size:1.15rem}
+.how li{display:flex;gap:.8rem;align-items:baseline}
+.how b{flex:none;width:1.7em;height:1.7em;border-radius:50%;background:var(--acc);color:var(--accInk);display:grid;place-items:center;font-size:.8em}
+.names{display:flex;flex-wrap:wrap;gap:.5rem;margin:.6rem 0 1.4rem;padding:0;list-style:none;min-height:2.4rem}
+.names li{background:var(--card);border-radius:999px;padding:.3rem .5rem .3rem .9rem;display:flex;align-items:center;gap:.3rem}
+.names li.new{animation:pop .35s}
+.names button{border:0;background:none;color:var(--soft);font-size:.8rem;width:1.6rem;height:1.6rem;border-radius:50%}
+.names button:hover{background:rgba(255,255,255,.2);color:#fff}
+.qrbox{background:#fff;color:#111;border-radius:28px;padding:1.4rem;display:grid;gap:.8rem;justify-items:center;box-shadow:0 30px 60px rgba(0,0,0,.35)}
+.qrbox svg{width:min(100%,34vh);height:auto;display:block}
+.url{font-weight:800;font-size:1.1rem;text-align:center;overflow-wrap:anywhere}
+.warn{background:#ffcc33;color:#1b1400;border-radius:10px;padding:.4rem .8rem;font-size:.75rem}
+/* round */
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:2rem}
+.status{display:flex;align-items:center;gap:1rem;text-align:right;flex:none}
+.status .big{font-size:1.6rem;font-weight:800}
+.status .sub{font-size:.8rem;color:var(--soft);max-width:22rem}
+.ring{width:3.6rem;height:3.6rem;flex:none}
+.ring circle{fill:none;stroke-width:6}
+.ring .tr{stroke:rgba(255,255,255,.18)}.ring .fg{stroke:var(--acc);stroke-linecap:round;transform:rotate(-90deg);transform-origin:50% 50%}
+.ring text{fill:#fff;font-weight:800;font-size:20px;text-anchor:middle;dominant-baseline:central}
+.opts{list-style:none;padding:0;margin:0;display:grid;gap:.65rem;flex:1;align-content:start}
+.opt{display:grid;grid-template-columns:2.4rem minmax(0,1fr) auto;gap:1rem;align-items:center;background:var(--card);border-radius:18px;padding:.75rem 1.1rem;min-height:4.2rem}
+.opt .let{width:2.4rem;height:2.4rem;border-radius:50%;background:#fff;color:var(--bg);display:grid;place-items:center;font-weight:800}
+.opt .txt{font-size:1.3rem;font-weight:600;text-wrap:pretty}
+.opt.none{background:transparent;border:2px dashed var(--line)}
+.opt.none .txt{color:var(--soft);font-style:italic}
+.opt.none .let{background:transparent;border:2px solid var(--line);color:var(--soft)}
+.results{gap:.45rem}
+.results .opt{grid-template-columns:2rem minmax(0,1fr) minmax(0,1.35fr);padding:.4rem .9rem;min-height:3.4rem;border-radius:14px}
+.results .opt .let{width:2rem;height:2rem;font-size:.85rem}
+.results .opt .txt{font-size:1rem}
+.chips{display:flex;flex-wrap:wrap;gap:.45rem .55rem;justify-content:flex-end;align-items:flex-start}
+.chips .empty{color:var(--soft);font-size:.8rem}
+.chip{border:0;background:none;padding:0;display:grid;justify-items:center;gap:.1rem;width:2.9rem}
+.chip .ic{width:2.3rem;height:2.3rem;border-radius:50%;background:var(--c);display:grid;place-items:center;font-size:1.3rem;line-height:1;border:3px solid #fff;box-shadow:0 4px 10px rgba(0,0,0,.25);transition:transform .15s}
+.chip .nm{font-size:.58rem;font-weight:700;background:#fff;color:#111;border-radius:6px;padding:.05rem .3rem;max-width:4.6rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip.hl .ic{transform:scale(1.18);box-shadow:0 0 0 4px var(--acc),0 6px 14px rgba(0,0,0,.3)}
+.chip.pop .nm{animation:pop .45s}
+.mystery{background:rgba(0,0,0,.22);border-radius:16px;padding:.5rem 1rem;display:flex;gap:1.2rem;align-items:center}
+.mystery .lbl{font-size:.8rem;color:var(--soft);flex:none;max-width:9rem}
+.mystery .chips{justify-content:flex-start;flex:1}
+.mystery .chip{width:3.6rem}
+.mystery .ic{width:2.8rem;height:2.8rem;font-size:1.6rem}
+.mystery .tok{display:grid;justify-items:center}
+.mystery .cnt{font-size:.62rem;color:var(--soft);font-weight:600}
+.bar{display:flex;align-items:center;gap:.8rem;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:.8rem}
+.bar .join{display:flex;align-items:center;gap:.7rem;font-size:.75rem;color:var(--soft);margin-right:auto}
+.bar .join svg{width:3.4rem;height:3.4rem;background:#fff;border-radius:6px}
+.bar .keys{font-size:.6rem;color:var(--soft)}
+.end{flex:1;display:grid;place-content:center;text-align:center;gap:1.4rem;justify-items:center}
+.end h1{font-size:4.4rem}
+.end p{font-size:1.2rem;color:var(--soft);margin:0}
+.row{display:flex;gap:.8rem;flex-wrap:wrap;justify-content:center}
+.msg{flex:1;display:grid;place-content:center;text-align:center;font-size:1.2rem}
+@keyframes pop{0%{transform:scale(.4);opacity:0}70%{transform:scale(1.12)}100%{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media (max-width:800px){.lobby{grid-template-columns:1fr}.results .opt{grid-template-columns:2.4rem minmax(0,1fr)}.results .chips{grid-column:1/-1;justify-content:flex-start}.top{flex-wrap:wrap}.app{padding:1rem}}
+</style>
+</head>
+<body>
+<div class="app" id="app"><div class="msg">Connecting…</div></div>
+<script src="vendor/qrcode.js"></script>
+<script>
+{
+  const app = document.getElementById('app');
+  const params = new URLSearchParams(location.search);
+  let key = params.get('key') || '';
+  try { if (key) sessionStorage.setItem('wou_key', key); else key = sessionStorage.getItem('wou_key') || ''; } catch {}
+  const joinUrl = location.origin + '/';
+  const shortUrl = location.host;
+  const LET = 'ABCDEFGHIJ';
+  let S = null, deadline = 0, seenRevealed = new Set(), seenPlayers = new Set(), lastRoundKey = '';
+
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  function qrSvg(text) {
+    const q = qrcode(0, 'M'); q.addData(text); q.make();
+    const n = q.getModuleCount(); let d = '';
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c} ${r}h1v1h-1z`;
+    return `<svg viewBox="-3 -3 ${n + 6} ${n + 6}" shape-rendering="crispEdges" role="img" aria-label="QR code to join"><rect x="-3" y="-3" width="${n + 6}" height="${n + 6}" fill="#fff"/><path d="${d}" fill="#111"/></svg>`;
+  }
+  const QR = qrSvg(joinUrl);
+
+  async function act(action, body = {}) {
+    try {
+      await fetch('/api/host/' + action, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-host-key': key }, body: JSON.stringify(body) });
+    } catch {}
+  }
+
+  function chip(t, cls = '') {
+    const isNew = t.name && !seenRevealed.has(t.tid);
+    return `<button class="chip ${isNew ? 'pop' : ''} ${cls}" data-tid="${t.tid}" style="--c:${esc(t.color)}" title="${t.name ? esc(t.name) : 'Click to reveal'}">
+      <span class="ic">${esc(t.icon)}</span>${t.name ? `<span class="nm">${esc(t.name)}</span>` : ''}</button>`;
+  }
+
+  function roundHeader(r) {
+    return `<div><div class="kicker">${r.bonus ? 'Bonus round' : `Round ${r.number} of ${r.total}`}</div><h1>${esc(r.title)}</h1></div>`;
+  }
+
+  function lobby() {
+    const n = S.players.length;
+    return `<main class="lobby">
+      <section>
+        <h1>${esc(S.title)}</h1>
+        <ol class="how">
+          <li><b>1</b><span>Scan the code with your phone and type your name.</span></li>
+          <li><b>2</b><span>Tick <em>every</em> statement that is true for you.</span></li>
+          <li><b>3</b><span>Everyone gets a secret symbol. Guess who is behind each one!</span></li>
+        </ol>
+        <div class="kicker">${n ? `${n} ${n === 1 ? 'player has' : 'players have'} joined` : 'Waiting for players…'}</div>
+        <ul class="names">${S.players.map((p) => `<li class="${seenPlayers.has(p.id) ? '' : 'new'}">${esc(p.name)}<button data-remove="${esc(p.id)}" aria-label="Remove ${esc(p.name)}">✕</button></li>`).join('')}</ul>
+        <button class="btn primary" data-act="start" ${n ? '' : 'disabled'}>Start the game →</button>
+        ${S.keyless ? '<p class="warn">No host key is set, so anyone who opens /host can control the game. See the README.</p>' : ''}
+      </section>
+      <section class="qrbox">${QR}<div class="url">${esc(shortUrl)}</div></section>
+    </main>`;
+  }
+
+  function question() {
+    const r = S.round;
+    const opts = [...r.statements, r.noneLabel];
+    const left = S.waitingFor || [];
+    return `<header class="top">${roundHeader(r)}
+        <div class="status">
+          <div><div class="big">${S.answered} / ${S.players.length} answered</div>
+          <div class="sub">${left.length && left.length <= 4 ? 'Waiting for ' + left.map(esc).join(', ') : 'Tick everything that is true for you'}</div></div>
+          <svg class="ring" viewBox="0 0 64 64"><circle class="tr" cx="32" cy="32" r="28"/><circle class="fg" id="ringFg" cx="32" cy="32" r="28" stroke-dasharray="175.9"/><text x="32" y="33" id="ringTx"></text></svg>
+        </div></header>
+      <ol class="opts">${opts.map((s, i) => `<li class="opt ${i === opts.length - 1 ? 'none' : ''}"><span class="let">${i === opts.length - 1 ? '–' : LET[i]}</span><span class="txt">${esc(s)}</span><span></span></li>`).join('')}</ol>
+      <footer class="bar">
+        <div class="join">${QR}<span>Late? Join at<br><b>${esc(shortUrl)}</b></span></div>
+        <span class="keys">Space: lock answers</span>
+        <button class="btn primary" data-act="lock">Lock answers</button>
+      </footer>`;
+  }
+
+  function results() {
+    const r = S.round;
+    const opts = [...r.statements, r.noneLabel];
+    const toks = S.tokens || [];
+    const allOut = toks.length && toks.every((t) => t.name);
+    return `<header class="top">${roundHeader(r)}
+        <div class="status"><div><div class="big">Who is who?</div><div class="sub">The same symbol means the same person. Click a symbol to reveal it.</div></div></div></header>
+      <ol class="opts results">${opts.map((s, i) => {
+        const here = toks.filter((t) => t.picks.includes(i));
+        const none = i === opts.length - 1;
+        return `<li class="opt ${none ? 'none' : ''}"><span class="let">${none ? '–' : LET[i]}</span><span class="txt">${esc(s)}</span>
+          <span class="chips">${here.length ? here.map((t) => chip(t)).join('') : '<span class="empty">Nobody</span>'}</span></li>`;
+      }).join('')}</ol>
+      ${toks.length ? `<section class="mystery"><div class="lbl">Secret symbols this round</div><div class="chips">${toks.map((t) => {
+        const n = t.picks.length === 1 && t.picks[0] === opts.length - 1 ? 0 : t.picks.length;
+        return `<div class="tok">${chip(t)}<span class="cnt">${n} ticked</span></div>`;
+      }).join('')}</div></section>` : '<p class="msg">Nobody answered this round.</p>'}
+      <footer class="bar">
+        <div class="join"><span>Players: ${S.players.length}</span></div>
+        <span class="keys">R: reveal all · U: reopen answers · Space: next</span>
+        <button class="btn" data-act="unlock">Reopen answers</button>
+        ${allOut ? '' : '<button class="btn" data-act="revealAll">Reveal everyone</button>'}
+        <button class="btn primary" data-act="next">${r.bonus || r.number === r.total ? 'Finish' : 'Next round →'}</button>
+      </footer>`;
+  }
+
+  function end() {
+    return `<main class="end">
+      <div class="kicker">${S.players.length} players · ${S.round && S.round.bonus ? S.round.total + 1 : S.round ? S.round.total : 0} rounds</div>
+      <h1>That's a wrap!</h1>
+      <p>Thanks for playing. Now you know a little more about each other.</p>
+      <div class="row">
+        ${S.bonusAvailable ? '<button class="btn primary" data-act="bonus">Play the bonus round</button>' : ''}
+        <button class="btn" data-act="restart">Back to the lobby</button>
+      </div></main>`;
+  }
+
+  function render() {
+    if (!S) return;
+    const roundKey = S.phase + ':' + (S.round ? S.round.idx : '');
+    if (roundKey !== lastRoundKey) { seenRevealed = new Set(); lastRoundKey = roundKey; }
+    document.body.style.background = S.round && S.phase !== 'end' ? S.round.bg : '';
+    document.documentElement.style.setProperty('--bg', S.round && S.phase !== 'end' ? S.round.bg : '#16181d');
+    app.innerHTML = S.phase === 'lobby' ? lobby() : S.phase === 'question' ? question() : S.phase === 'results' ? results() : end();
+    if (S.tokens) for (const t of S.tokens) if (t.name) seenRevealed.add(t.tid);
+    for (const p of S.players) seenPlayers.add(p.id);
+    app.classList.toggle('fit', S.phase === 'question' || S.phase === 'results');
+    tick();
+  }
+
+  function tick() {
+    const fg = document.getElementById('ringFg'), tx = document.getElementById('ringTx');
+    if (!fg || !S || S.phase !== 'question') return;
+    const total = Math.max(1, S.answerMs || 25000);
+    const left = Math.max(0, deadline - Date.now());
+    fg.style.strokeDashoffset = String(175.9 * (1 - left / total));
+    tx.textContent = left > 0 ? Math.ceil(left / 1000) : '0';
+  }
+  setInterval(tick, 250);
+
+  // hover: highlight the same person everywhere
+  app.addEventListener('mouseover', (e) => {
+    const c = e.target.closest('.chip');
+    app.querySelectorAll('.chip.hl').forEach((x) => x.classList.remove('hl'));
+    if (c) app.querySelectorAll(`.chip[data-tid="${c.dataset.tid}"]`).forEach((x) => x.classList.add('hl'));
+  });
+  app.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-act],[data-remove],.chip');
+    if (!b) return;
+    b.blur();
+    if (b.dataset.act) act(b.dataset.act);
+    else if (b.dataset.remove) act('remove', { id: b.dataset.remove });
+    else if (b.classList.contains('chip')) act('reveal', { tid: Number(b.dataset.tid) });
+  });
+  document.addEventListener('keydown', (e) => {
+    if (!S || e.target.closest('input,textarea')) return;
+    const k = e.key.toLowerCase();
+    if (k === ' ' || k === 'enter' || k === 'arrowright') {
+      e.preventDefault();
+      if (S.phase === 'lobby' && S.players.length) act('start');
+      else if (S.phase === 'question') act('lock');
+      else if (S.phase === 'results') act('next');
+    } else if (k === 'r' && S.phase === 'results') act('revealAll');
+    else if (k === 'u' && S.phase === 'results') act('unlock');
+    else if (k === 'f') document.documentElement.requestFullscreen?.().catch(() => {});
+  });
+
+  async function loop() {
+    let v = 0;
+    for (;;) {
+      try {
+        const r = await fetch(`/api/state?role=host&since=${v}`, { headers: { 'x-host-key': key }, cache: 'no-store' });
+        if (r.status === 403) { app.innerHTML = '<div class="msg">This big-screen page needs the host key.<br>Open it as /host?key=YOUR_KEY</div>'; return; }
+        const s = await r.json();
+        v = s.v;
+        if (s.phase === 'question') deadline = Date.now() + s.endsInMs;
+        S = s;
+        render();
+      } catch {
+        await new Promise((res) => setTimeout(res, 1500));
+      }
+    }
+  }
+  loop();
+}
+</script>
+</body>
+</html>

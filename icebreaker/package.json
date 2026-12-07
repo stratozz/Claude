@@ -1,0 +1,12 @@
+{
+  "name": "which-of-us",
+  "private": true,
+  "description": "Icebreaker game: players join by phone, tick the statements that are true for them, the room guesses who is who.",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}
